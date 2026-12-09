@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: fmt, clippy, tests, end-to-end (Ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev build-essential pkg-config \
+            xvfb xauth dbus fonts-dejavu-core
+      # Pinned so a new compiler release cannot turn a new lint into a red build.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+          components: rustfmt, clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --locked
+      # WebKitGTK sandboxes its web process with unprivileged user namespaces,
+      # which the hosted Ubuntu image restricts through AppArmor.
+      - name: Allow the WebKit sandbox on the runner
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: End-to-end (real window under Xvfb, local web server)
+        run: xvfb-run -a tests/e2e.sh
+
+  distros:
+    name: build on ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Arch Linux
+            image: archlinux:latest
+            setup: pacman -Syu --noconfirm --needed webkit2gtk-4.1 gtk3 libsoup3 base-devel rust git
+          - name: Fedora
+            image: fedora:latest
+            setup: dnf install -y webkit2gtk4.1-devel gtk3-devel libsoup3-devel gcc pkgconf-pkg-config cargo git
+          - name: Debian stable
+            image: debian:stable
+            setup: |
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev build-essential pkg-config curl ca-certificates git
+              curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+              echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+    steps:
+      # The same commands as in the README, so the documented dependencies stay true.
+      - name: Dependencies
+        run: ${{ matrix.setup }}
+      - uses: actions/checkout@v7
+      - run: cargo build --release --locked
+      - run: cargo test --workspace --locked

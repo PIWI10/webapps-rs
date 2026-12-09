@@ -1,0 +1,13 @@
+[package]
+name = "ft-rs"
+description = "Financial Times — remplace la web app Chromium « FT »."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ft-rs"
+path = "src/main.rs"
+
+[dependencies]
+webshell.workspace = true

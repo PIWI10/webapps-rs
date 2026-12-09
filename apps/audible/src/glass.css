@@ -1,0 +1,1618 @@
+/* =========================================================================
+ * Glass — thème intégré d'audible-rs : îlots de verre sombre posés sur un
+ * fond vivant. Sur les fiches
+ * de titre et dans le lecteur web, ce fond est la pochette du titre, agrandie
+ * et très floutée (verre teinté par la pochette) ; ailleurs, des halos
+ * violet/bleu avec une pointe de l'orange d'Audible.
+ *
+ * Injecté par webshell comme feuille de style « user » WebKit sur tous les
+ * domaines de l'app (audible.*, amazon.*) : « !important » côté user passe
+ * devant tout le CSS du site, y compris ses « !important ».
+ *
+ * Compagnon : audible.js (même dossier) pose --abl-cover et la classe
+ * abl-has-cover sur <html>, ajoute des infobulles aux boutons réduits à une
+ * icône et glisse quelques feuilles de style dans les shadow DOM Mosaic
+ * (en-tête sur une ligne, menus, champ de recherche, boutons).
+ *
+ * Portée : tout est imbriqué sous un sélecteur qui ne vise que les pages
+ * Audible (feuilles AudibleBrickCitySkin ou audible-design-system dans le
+ * <head>). Les pages de connexion Amazon (AudibleAuthPortalWebSkin) ne sont
+ * donc pas touchées et restent telles quelles.
+ *
+ * Le site mélange deux mondes :
+ *  - Mosaic, le design system récent (éléments adbl-*, shadow DOM). Une feuille
+ *    user n'entre pas dans les shadow roots, mais les variables CSS héritent à
+ *    travers : on repeint donc via les jetons --adbl-*. Le site a déjà une
+ *    variante sombre compilée (light-dark() de csstools, bascule
+ *    --csstools-color-scheme--light) qu'on active partout.
+ *  - Brick City, l'ancien (classes bc-*), aux couleurs codées en dur : on le
+ *    recolore classe par classe (bibliothèque, recherche, compte, modales).
+ *
+ * Bibliothèque : les lignes Brick City deviennent une grille de cartes. Les
+ * colonnes intermédiaires passent en display:contents pour que pochette,
+ * temps restant, progression, bouton Écouter et actions se placent dans la
+ * grille de la carte. Jamais sur un élément .bc-pub-hidden (le site masque et
+ * démasque par cette classe : un display « user » la contredirait).
+ *
+ * Pièges :
+ *  - backdrop-filter fait de l'élément un bloc conteneur pour ses descendants
+ *    position:fixed et un contexte d'empilement : seulement sur des îlots dont
+ *    les menus restent dedans (en-tête, z-index relevé) ou des feuilles.
+ *    Pas de flou sur les cartes de la grille (vingt calques de flou = défilement
+ *    saccadé) : des voiles translucides suffisent sur un fond déjà flou.
+ *  - Les menus, listes et dialogues Mosaic sont dans un shadow DOM : pas de
+ *    flou possible, donc des surfaces presque opaques, sinon la page
+ *    transparaît sous le texte.
+ *  - --adbl-on / --adbl-off (interrupteurs « space toggle ») ne sont pas
+ *    déclarés sur toutes les pages (lecteur web) : on les déclare en secours.
+ *  - Lecteur web : classes de modules CSS hachées (_playerHeader_pntpw_1…),
+ *    visées par leur préfixe stable ([class*="_playerHeader_"]).
+ * ========================================================================= */
+
+html:has(> head > link:is([href*="AudibleBrickCitySkin"], [href*="audible-design-system"])) {
+
+  /* =======================================================================
+   * Jetons : les nôtres (--g-*) et ceux de Mosaic (--adbl-*), reposés sur
+   * <html> et sur chaque portée de thème que le site redéclare en clair.
+   * ===================================================================== */
+  &,
+  & :is(.light, .adbl-light, .dark, .adbl-dark, adbl-theme, adbl-style-scope) {
+    --g-bg: #0c0c12;
+    --g-text: #f2f2f7;
+    --g-text-2: rgba(255, 255, 255, 0.72);
+    --g-text-3: rgba(255, 255, 255, 0.6);
+    --g-text-4: rgba(255, 255, 255, 0.45);
+    --g-radius: 22px;
+    --g-radius-md: 18px;
+    --g-radius-sm: 14px;
+    --g-fill: rgba(16, 16, 24, 0.55);
+    --g-fill-strong: rgba(18, 18, 27, 0.92);
+    --g-solid: rgba(20, 20, 30, 0.97);
+    --g-card: rgba(255, 255, 255, 0.045);
+    --g-card-2: rgba(255, 255, 255, 0.06);
+    --g-hover: rgba(255, 255, 255, 0.08);
+    --g-well: rgba(0, 0, 0, 0.28);
+    --g-blur: blur(30px) saturate(165%);
+    --g-rim: rgba(255, 255, 255, 0.15);
+    --g-edge: rgba(255, 255, 255, 0.09);
+    --g-line: rgba(255, 255, 255, 0.09);
+    --g-accent: #f7991c;
+    --g-accent-hover: #ffad3b;
+    --g-accent-pressed: #e0860c;
+    --g-accent-soft: rgba(247, 153, 28, 0.18);
+    --g-on-accent: #14100a;
+    --g-link: #a9cdff;
+    --g-link-hover: #d3e6ff;
+    --g-danger: #ff8a80;
+    --g-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 36px -12px rgba(0, 0, 0, 0.6);
+    --g-shadow-lifted: 0 2px 4px rgba(0, 0, 0, 0.4), 0 24px 48px -16px rgba(0, 0, 0, 0.7);
+    --g-glass: inset 0 1px 0 var(--g-rim), inset 0 0 0 1px var(--g-edge);
+    --g-font: "Adwaita Sans", "Inter", system-ui, sans-serif;
+
+    /* interrupteurs du design system, absents de certaines pages */
+    --adbl-on: ;
+    --adbl-off: initial;
+
+    /* mode sombre : variante sombre des light-dark() compilés + jeton dark */
+    color-scheme: dark !important;
+    --adbl-dark: var(--adbl-on) !important;
+    --csstools-color-scheme--light: var(--adbl-on) !important;
+
+    /* police */
+    --adbl-font-family-body: var(--g-font) !important;
+    --adbl-font-family-headline: var(--g-font) !important;
+    --adbl-font-family-label: var(--g-font) !important;
+    --adbl-font-family-action: var(--g-font) !important;
+
+    /* textes */
+    --adbl-primary-fill: var(--g-text) !important;
+    --adbl-secondary-fill: var(--g-text-2) !important;
+    --adbl-tertiary-fill: var(--g-text-3) !important;
+    --adbl-quaternary-fill: var(--g-text-4) !important;
+    --adbl-inverse-fill: var(--g-bg) !important;
+    --adbl-inverse-tertiary-fill: #3a3a48 !important;
+    --adbl-brand-fill: #ffb547 !important;
+    --adbl-midnight-fill: var(--g-bg) !important;
+    --adbl-violet-fill: #d6c1fe !important;
+    --adbl-attention: var(--g-danger) !important;
+    --adbl-attention-hover: #ffbbbb !important;
+    --adbl-success: #78de7e !important;
+    --adbl-caution: #f5c34a !important;
+    --adbl-info: var(--g-link) !important;
+
+    /* liens */
+    --adbl-link: var(--g-link) !important;
+    --adbl-link-disabled: rgba(169, 205, 255, 0.5) !important;
+    --adbl-link-hover: var(--g-link-hover) !important;
+    --adbl-link-visited: var(--g-link) !important;
+    --adbl-link-pressed: var(--g-link-hover) !important;
+    --adbl-link-secondary: var(--g-link) !important;
+    --adbl-link-secondary-disabled: rgba(169, 205, 255, 0.5) !important;
+    --adbl-link-secondary-hover: var(--g-link-hover) !important;
+    --adbl-link-secondary-visited: var(--g-link) !important;
+    --adbl-link-secondary-pressed: var(--g-link-hover) !important;
+
+    /* accent orange */
+    --adbl-accent: var(--g-accent) !important;
+    --adbl-accent-hover: var(--g-accent-hover) !important;
+    --adbl-accent-pressed: var(--g-accent-pressed) !important;
+    --adbl-accent-violet: #9b6ae0 !important;
+    --adbl-on-accent: var(--g-bg) !important;
+    --adbl-selected: var(--g-accent) !important;
+    --adbl-selected-hover: var(--g-accent-hover) !important;
+    --adbl-selected-pressed: var(--g-accent-pressed) !important;
+    --adbl-progress-bar: var(--g-accent) !important;
+    --adbl-progress-info: #7db8ff !important;
+    --adbl-progress-bar-empty: rgba(255, 255, 255, 0.14) !important;
+
+    /* fonds et surfaces : transparent pour la page, voiles clairs pour les cartes */
+    --adbl-background: transparent !important;
+    --adbl-surface: var(--g-card-2) !important;
+    --adbl-surface-hover: rgba(255, 255, 255, 0.09) !important;
+    --adbl-surface-pressed: rgba(255, 255, 255, 0.12) !important;
+    --adbl-surface-success: rgba(120, 222, 126, 0.12) !important;
+    --adbl-surface-attention: rgba(255, 138, 128, 0.14) !important;
+    --adbl-surface-base: rgba(255, 255, 255, 0.1) !important;
+    --adbl-surface-brand: var(--g-accent-soft) !important;
+    --adbl-surface-caution: rgba(245, 195, 74, 0.13) !important;
+    --adbl-surface-info: rgba(120, 180, 255, 0.12) !important;
+    --adbl-surface-neutral: var(--g-card-2) !important;
+    --adbl-surface-outline: rgba(255, 255, 255, 0.14) !important;
+    --adbl-foreground: rgba(255, 255, 255, 0.08) !important;
+    --adbl-background-highlight: var(--g-card-2) !important;
+    --adbl-background-input: var(--g-well) !important;
+    --adbl-background-input-disabled: rgba(0, 0, 0, 0.14) !important;
+    --adbl-placeholder-background: rgba(255, 255, 255, 0.06) !important;
+    --adbl-placeholder-foreground: rgba(255, 255, 255, 0.3) !important;
+    --adbl-scrim: rgba(6, 6, 10, 0.6) !important;
+
+    /* boutons Mosaic (solid / simple / outline) */
+    --adbl-solid: rgba(255, 255, 255, 0.1) !important;
+    --adbl-solid-hover: rgba(255, 255, 255, 0.16) !important;
+    --adbl-solid-pressed: rgba(255, 255, 255, 0.2) !important;
+    --adbl-simple: transparent !important;
+    --adbl-simple-hover: var(--g-hover) !important;
+    --adbl-simple-pressed: rgba(255, 255, 255, 0.12) !important;
+    --adbl-outline: rgba(255, 255, 255, 0.24) !important;
+    --adbl-outline-hover: rgba(255, 255, 255, 0.34) !important;
+    --adbl-outline-pressed: rgba(255, 255, 255, 0.34) !important;
+
+    /* bords et séparateurs */
+    --adbl-border-default: rgba(255, 255, 255, 0.24) !important;
+    --adbl-border-active: var(--g-accent) !important;
+    --adbl-border-attention: var(--g-danger) !important;
+    --adbl-border-disabled: rgba(255, 255, 255, 0.1) !important;
+    --adbl-border-brand: var(--g-accent) !important;
+    --adbl-border-caution: #f5c34a !important;
+    --adbl-border-info: #7db8ff !important;
+    --adbl-border-selected: var(--g-accent) !important;
+    --adbl-border-success: #78de7e !important;
+    --adbl-divider: var(--g-line) !important;
+    --adbl-divider-inverse: rgba(0, 0, 0, 0.25) !important;
+    --adbl-divider-translucent: rgba(255, 255, 255, 0.12) !important;
+    --adbl-product-cover-outline: rgba(255, 255, 255, 0.12) !important;
+    --adbl-primary-overlay: rgba(255, 255, 255, 0.08) !important;
+    --adbl-secondary-overlay: rgba(255, 255, 255, 0.12) !important;
+    --adbl-tertiary-overlay: rgba(255, 255, 255, 0.2) !important;
+    --adbl-quaternary-overlay: rgba(255, 255, 255, 0.3) !important;
+
+    /* dégradés décoratifs : voiles plutôt qu'aplats clairs */
+    --adbl-gradient-primary-start: rgba(255, 255, 255, 0.07) !important;
+    --adbl-gradient-primary-end: rgba(255, 255, 255, 0.02) !important;
+    --adbl-gradient-surface-start: rgba(120, 140, 255, 0.12) !important;
+    --adbl-gradient-surface-end: rgba(255, 255, 255, 0.03) !important;
+    --adbl-gradient-info-start: rgba(120, 180, 255, 0.16) !important;
+    --adbl-gradient-info-end: rgba(255, 255, 255, 0.03) !important;
+
+    /* ombres : celles du mode sombre */
+    --adbl-drop-shadow-alpha-1: 0.2 !important;
+    --adbl-drop-shadow-alpha-2: 0.4 !important;
+    --adbl-drop-shadow-alpha-3: 0.45 !important;
+    --adbl-elevation-1-1: 0 3px 2.5px rgba(0, 0, 0, 0.25) !important;
+    --adbl-elevation-2-1: 0 8px 10px rgba(0, 0, 0, 0.35) !important;
+    --adbl-elevation-2-2: 0 2px 5px rgba(0, 0, 0, 0.3) !important;
+    --adbl-elevation-3-1: 0 5px 7.5px rgba(0, 0, 0, 0.3) !important;
+    --adbl-elevation-3-2: 0 20px 12.5px rgba(0, 0, 0, 0.2) !important;
+    --adbl-elevation-3-3: 0 20px 15px rgba(0, 0, 0, 0.15) !important;
+  }
+
+  /* =======================================================================
+   * Fond de page et texte de base
+   * ===================================================================== */
+  & {
+    background: var(--g-bg) !important;
+  }
+  & body {
+    background: transparent !important;
+    color: var(--g-text) !important;
+    font-family: var(--g-font) !important;
+  }
+  /* Fond vivant. Par défaut : halos violet (haut gauche) et bleu (bas
+   * droite), une pointe d'orange. Avec une pochette (fiche, lecteur) : la
+   * pochette agrandie, très floutée et assombrie, sous un voile qui fonce les
+   * bords et le bas pour garder le texte lisible. */
+  & body::before,
+  & body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  & body::before {
+    background:
+      radial-gradient(ellipse 65% 55% at 8% -5%, rgba(168, 85, 255, 0.28), transparent 70%),
+      radial-gradient(ellipse 55% 50% at 100% 100%, rgba(48, 112, 255, 0.22), transparent 70%),
+      radial-gradient(ellipse 40% 32% at 80% 0%, rgba(255, 150, 40, 0.11), transparent 70%),
+      linear-gradient(165deg, #15101f 0%, #0b0c13 52%, #0f0b17 100%);
+  }
+  &.abl-has-cover body::before {
+    inset: -18%;
+    background: var(--abl-cover) center 35% / cover no-repeat, #101018;
+    filter: blur(90px) saturate(165%) brightness(0.6);
+  }
+  &.abl-has-cover body::after {
+    background:
+      radial-gradient(ellipse 110% 85% at 50% 15%, transparent 30%, rgba(6, 6, 10, 0.55) 100%),
+      linear-gradient(180deg, rgba(8, 8, 13, 0.1) 0%, rgba(8, 8, 13, 0.45) 65%, rgba(8, 8, 13, 0.78) 100%);
+  }
+  & :is(adbl-style-scope, .adbl-bg-background) {
+    background: transparent !important;
+  }
+  /* police : les portées Mosaic et les zones de saisie redéclarent Audible Sans */
+  & :is(adbl-style-scope, adbl-legacy-style-scope, adbl-nav-link, adbl-nav-menu,
+        adbl-nav-mega-menu, adbl-toggle-chip, textarea.bc-input) {
+    font-family: var(--g-font) !important;
+  }
+
+  /* =======================================================================
+   * Bandeaux promotionnels intrusifs (offre d'essai en haut de chaque page,
+   * tuile orange au milieu des fiches)
+   * ===================================================================== */
+  & :is(adbl-enhanced-upsell-banner, adbl-enhanced-upsell-tile) {
+    display: none !important;
+  }
+
+  /* =======================================================================
+   * En-tête : pilule de verre collante. Le conteneur #nav-header colle en
+   * haut (son parent est la page entière) ; l'en-tête Mosaic est mis sur une
+   * ligne par la feuille glissée dans son shadow DOM (audible.js).
+   * ===================================================================== */
+  & #nav-header {
+    position: sticky !important;
+    top: 0;
+    z-index: 300;
+    padding: 12px 16px 4px !important;
+    background: transparent !important;
+    pointer-events: none;   /* la marge autour de la pilule laisse cliquer dessous */
+  }
+  /* … mais la pilule et tout ce qu'elle contient (liens, menus, recherche)
+   * reçoivent les clics. !important obligatoire : une déclaration « user »
+   * normale perd contre celle du site, et l'en-tête hériterait du « none ». */
+  & #nav-header > *,
+  & adbl-nav-header {
+    pointer-events: auto !important;
+  }
+  & adbl-nav-header {
+    display: block !important;
+    position: relative;
+    z-index: 1;
+    width: auto !important;
+    max-width: 1440px;
+    margin: 0 auto !important;
+    --adbl-inverse-fill: transparent !important;   /* fond du <header> interne */
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.015)),
+      rgba(17, 17, 26, 0.62) !important;
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(30px) saturate(180%);
+    border-radius: 32px !important;
+    box-shadow: var(--g-glass), 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 40px -18px rgba(0, 0, 0, 0.75) !important;
+  }
+  /* logo : plus compact, lettres claires, ondes orange */
+  & adbl-nav-header > a[slot="logo"] {
+    display: flex !important;
+    align-items: center;
+    height: 44px;
+    transition: opacity 0.2s ease;
+  }
+  & adbl-nav-header > a[slot="logo"]:hover {
+    opacity: 0.85;
+  }
+  & adbl-nav-header > a[slot="logo"] svg {
+    width: auto !important;
+    height: 40px !important;
+  }
+  & .ui-it-header-logo svg :is(path, rect, polygon):not(.st1) {
+    fill: var(--g-text) !important;
+  }
+  /* recherche : la boîte prend la place que la ligne lui laisse */
+  & adbl-nav-header > div[slot="search"] {
+    width: 100% !important;
+  }
+  /* page courante : pastille */
+  & body:has(#adbl-library-content-main, #adbl-lib-col-main) adbl-nav-link[data-testid="header-library"] {
+    background: rgba(255, 255, 255, 0.11);
+    border-radius: 999px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+  /* panneaux des menus (À découvrir, compte…) : verre dense */
+  & :is(adbl-nav-menu, adbl-nav-mega-menu) {
+    --adbl-inverse-fill: rgb(21, 21, 31) !important;
+  }
+  /* suggestions de recherche : liste opaque au-dessus du contenu */
+  & adbl-search-suggestions-dropdown {
+    --adbl-background-input: rgba(20, 20, 30, 0.98) !important;
+    --adbl-border-default: rgba(255, 255, 255, 0.12) !important;
+  }
+  /* éléments collants du site : sous la pilule plutôt que dessous */
+  & .bc-sticky-header.bc-position-top {
+    top: 84px !important;
+  }
+  & [class*="adbl-desktop-rating-summary"] {
+    top: 100px !important;
+  }
+
+  /* =======================================================================
+   * Pied de page : carte de verre
+   * ===================================================================== */
+  & #nav-footer > * {
+    display: block;
+    max-width: 1440px;
+    margin: 40px auto 16px !important;
+    background: var(--g-card) !important;
+    border-radius: 28px !important;
+    box-shadow: var(--g-glass) !important;
+  }
+  & #nav-footer {
+    padding: 0 16px;
+  }
+  /* =======================================================================
+   * Brick City : textes et liens
+   * ===================================================================== */
+  /* liens nus : spécificité nulle, les classes bc-color-* gardent la main */
+  & :where(a) {
+    color: var(--g-link) !important;
+  }
+  & :where(a:hover) {
+    color: var(--g-link-hover) !important;
+  }
+  & :is(.bc-color-base, .bc-color-active, .bc-link-nav, .bc-dropdown-icon, .bc-button-text) {
+    color: var(--g-text) !important;
+  }
+  & :is(.bc-color-secondary, .bc-tab-heading, .bc-tab-heading .bc-heading, .bc-tab-heading .bc-text) {
+    color: var(--g-text-2) !important;
+  }
+  & :is(.bc-color-tertiary, .bc-color-price, .bc-color-inactive) {
+    color: var(--g-text-3) !important;
+  }
+  & :is(.bc-color-link, .bc-color-alert-information) {
+    color: var(--g-link) !important;
+  }
+  & .bc-color-link:hover {
+    color: var(--g-link-hover) !important;
+  }
+  /* titres et noms (liens « base ») : clairs, orange au survol */
+  & a.bc-link.bc-color-base:hover {
+    color: var(--g-accent-hover) !important;
+  }
+  & :is(.bc-color-primary, .bc-color-progress) {
+    color: var(--g-accent) !important;
+  }
+  & :is(.bc-color-error, .bc-color-alert-error, .bc-color-attention) {
+    color: var(--g-danger) !important;
+  }
+  & .bc-color-alert-success { color: #78de7e !important; }
+  & .bc-color-alert-warning { color: #ffb547 !important; }
+
+  /* volets d'action (choix d'auteur, de narrateur…) */
+  & .mosaic-action-sheet :is(.bc-text, .mosaic-action-sheet-item-text) {
+    color: var(--g-text) !important;
+  }
+
+  /* alertes en ligne */
+  & :is(.bc-alert-inline.bc-alert-error, .bc-alert-inline.bc-alert-error a,
+        .bc-input-box-color.bc-input-error ~ .bc-input-support-message-container .bc-input-support-message) {
+    color: var(--g-danger) !important;
+  }
+  & :is(.bc-inline-alert-error, .bc-color-border-error, .bc-input-box-color.bc-input-error) {
+    border-color: rgba(255, 138, 128, 0.7) !important;
+  }
+  & :is(.bc-alert-inline.bc-alert-success, .bc-alert-inline.bc-alert-success a) { color: #78de7e !important; }
+  & :is(.bc-alert-inline.bc-alert-warning, .bc-alert-inline.bc-alert-warning a) { color: #ffb547 !important; }
+  & :is(.bc-alert-inline.bc-alert-info, .bc-alert-inline.bc-alert-info a) { color: var(--g-link) !important; }
+
+  /* =======================================================================
+   * Brick City : icônes
+   * Les icônes à masque SVG prennent leur couleur du fond (bc-icon-fill-*) ;
+   * les icônes-glyphes (police brickcity-icons) prennent la couleur du texte.
+   * ===================================================================== */
+  & :is(.bc-icon-fill-base, .bc-icon-fill-active, .bc-svg-icon-override) {
+    background-color: var(--g-text) !important;
+  }
+  & :is(.bc-icon-fill-secondary, .bc-icon-fill-tertiary, .bc-icon-fill-price) {
+    background-color: var(--g-text-3) !important;
+  }
+  & .bc-icon-fill-link { background-color: var(--g-link) !important; }
+  & :is(.bc-icon-fill-error, .bc-icon-fill-attention) { background-color: var(--g-danger) !important; }
+  & .bc-button-primary .bc-svg-icon-override { background-color: var(--g-on-accent) !important; }
+
+  /* Glyphes : le site leur laisse un fond transparent malgré la classe
+   * bc-icon-fill-* (règle plus spécifique) ; sans ça ce sont des carrés pleins.
+   * Liste reprise des règles « .bc-icon.bc-icon-X { transparent } » du site. */
+  & .bc-icon:not(.bc-svg-icon-override):is(
+        .bc-icon-add, .bc-icon-add-circle, .bc-icon-amazon, .bc-icon-android, .bc-icon-apple,
+        .bc-icon-archive, .bc-icon-bookmarks, .bc-icon-calendar, .bc-icon-caret-down,
+        .bc-icon-caret-left, .bc-icon-caret-right, .bc-icon-caret-up, .bc-icon-cart,
+        .bc-icon-chapters, .bc-icon-chat, .bc-icon-check, .bc-icon-chevron-down,
+        .bc-icon-chevron-left, .bc-icon-chevron-right, .bc-icon-chevron-up, .bc-icon-clock,
+        .bc-icon-close, .bc-icon-download, .bc-icon-edit, .bc-icon-envelope,
+        .bc-icon-exclamation-triangle, .bc-icon-facebook, .bc-icon-facebook-square,
+        .bc-icon-file, .bc-icon-filter, .bc-icon-gift, .bc-icon-globe, .bc-icon-googleplus,
+        .bc-icon-grid, .bc-icon-hamburger, .bc-icon-info-circle, .bc-icon-instagram,
+        .bc-icon-list, .bc-icon-location, .bc-icon-maximize-screen, .bc-icon-microphone,
+        .bc-icon-minimize-screen, .bc-icon-move-to-bottom, .bc-icon-move-to-top,
+        .bc-icon-overflow-horizontal, .bc-icon-overflow-vertical, .bc-icon-pause,
+        .bc-icon-phone, .bc-icon-pin, .bc-icon-pinterest, .bc-icon-play, .bc-icon-podcast,
+        .bc-icon-related, .bc-icon-restore, .bc-icon-search, .bc-icon-series, .bc-icon-skip,
+        .bc-icon-star, .bc-icon-star-half-left, .bc-icon-star-half-right, .bc-icon-star-hollow,
+        .bc-icon-trash, .bc-icon-twitter, .bc-icon-volume-high, .bc-icon-volume-low,
+        .bc-icon-volume-medium, .bc-icon-volume-off, .bc-icon-whispersync, .bc-icon-windows) {
+    background-color: transparent !important;
+  }
+  /* icônes d'action de la bibliothèque (favori, collection, terminé) : SVG
+   * sombres posés en image de fond → rendus clairs */
+  & :is(.library-button-row-icon, .new-collection-icon) {
+    filter: brightness(0) invert(0.92);
+  }
+
+  /* =======================================================================
+   * Brick City : fonds, cadres, séparateurs
+   * ===================================================================== */
+  & :is(.bc-color-background-base, .bc-color-background-white, .bc-color-background-pipe-inverse) {
+    background-color: transparent !important;
+  }
+  & :is(.bc-color-background-secondary, .bc-box.bc-box-alternate) {
+    background-color: var(--g-card) !important;
+  }
+  & .bc-color-background-tertiary {
+    background-color: rgba(255, 255, 255, 0.12) !important;
+  }
+  & :is(.bc-box.bc-box-border, .bc-accordion.bc-accordion-styled) {
+    background-color: var(--g-card) !important;
+    border-radius: var(--g-radius-md) !important;
+  }
+  /* cases vides des mosaïques de collection */
+  & .bc-box.product-image {
+    background-color: rgba(255, 255, 255, 0.06) !important;
+  }
+  & :is(.bc-divider, .bc-color-divider-base, .bc-color-divider-secondary, .bc-color-border-secondary,
+        .bc-box.bc-box-border, .bc-accordion.bc-accordion-styled, .bc-inline-alert-base) {
+    border-color: var(--g-line) !important;
+  }
+  & .bc-color-border-active { border-color: var(--g-accent) !important; }
+  & .bc-color-border-base { border-color: rgba(255, 255, 255, 0.35) !important; }
+
+  /* =======================================================================
+   * Brick City : boutons
+   * ===================================================================== */
+  & .bc-button {
+    border-radius: 999px !important;
+    transition: background-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  & .bc-button > .bc-button-text {
+    border-radius: inherit !important;
+  }
+  /* principal : pastille orange, texte sombre */
+  & .bc-button-primary {
+    background-color: var(--g-accent) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
+  }
+  & .bc-button-primary:hover { background-color: var(--g-accent-hover) !important; }
+  & .bc-button-primary:active { background-color: var(--g-accent-pressed) !important; }
+  & :is(.bc-button-primary .bc-button-text, .bc-button-primary .bc-button-text .bc-icon) {
+    color: var(--g-on-accent) !important;
+  }
+  /* secondaire : verre */
+  & :is(.bc-button-secondary, .bc-button-secondary.bc-button-disabled,
+        .bc-icon-button-tap-target .bc-icon-button-solid) {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+    box-shadow: var(--g-glass) !important;
+  }
+  & :is(.bc-button-secondary:hover, .bc-icon-button-tap-target:hover .bc-icon-button-solid) {
+    background-color: rgba(255, 255, 255, 0.14) !important;
+  }
+  & :is(.bc-button-secondary:active, .bc-icon-button-tap-target:active .bc-icon-button-solid) {
+    background-color: rgba(255, 255, 255, 0.18) !important;
+  }
+  & :is(.bc-button-outline, .bc-icon-button-tap-target .bc-icon-button-outline) {
+    border-color: rgba(255, 255, 255, 0.24) !important;
+  }
+  & :is(.bc-button-simple:hover, .bc-button-outline:hover,
+        .bc-icon-button-tap-target:hover :is(.bc-icon-button-simple, .bc-icon-button-outline)) {
+    background-color: var(--g-hover) !important;
+  }
+  /* état sélectionné / actif : voile orange */
+  & :is(.bc-button-selected, .bc-button-active,
+        .bc-icon-button-tap-target :is(.bc-button-selected, .bc-icon-button-active)) {
+    background-color: var(--g-accent-soft) !important;
+    box-shadow: inset 0 0 0 1px rgba(247, 153, 28, 0.45) !important;
+  }
+  & .bc-icon-button-tap-target :is(.bc-icon-button-solid, .bc-icon-button-outline,
+                                   .bc-icon-button-simple, .bc-icon-button-active) i {
+    background-color: var(--g-text) !important;
+  }
+  & .bc-button-disabled { opacity: 0.55; }
+
+  /* =======================================================================
+   * Brick City : champs, listes déroulantes, cases, puces
+   * ===================================================================== */
+  & :is(.bc-input, textarea.bc-input, .bc-button-input, select, .bc-input-box-color) {
+    background-color: var(--g-well) !important;
+    color: var(--g-text) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    border-radius: 12px !important;
+  }
+  & :is(.bc-input:focus, .bc-input-box-color:focus-within, select:focus) {
+    border-color: rgba(247, 153, 28, 0.7) !important;
+    box-shadow: 0 0 0 2px rgba(247, 153, 28, 0.3) !important;
+    outline: none !important;
+  }
+  & :is(.bc-input-color::placeholder, input::placeholder, textarea::placeholder) {
+    color: var(--g-text-4) !important;
+  }
+  & :is(.bc-dropdown-color, .bc-input-support-message) {
+    color: var(--g-text-3) !important;
+  }
+  & option {
+    background-color: #1a1a24 !important;
+    color: var(--g-text) !important;
+  }
+  /* cases à cocher, boutons radio, interrupteurs */
+  & :is(.bc-checkbox:hover :enabled + .bc-checkbox-icon-container,
+        .bc-radio:hover :enabled + .bc-radio-icon) {
+    border-color: var(--g-accent) !important;
+  }
+  & :is(.bc-color-background-active, .bc-switch-row .bc-switch-input:checked + .bc-switch) {
+    background-color: var(--g-accent) !important;
+  }
+  & .bc-color-background-active :is(.bc-icon, .bc-color-inverse) {
+    color: var(--g-on-accent) !important;
+  }
+  & .bc-switch-row .bc-switch {
+    background-color: rgba(255, 255, 255, 0.2) !important;
+  }
+
+  /* puces de filtre (Tous les titres, Terminés…) */
+  & .bc-chip.bc-chip-outline { color: var(--g-text) !important; }
+  & .bc-chip.bc-chip-outline .bc-chip-border {
+    border-color: rgba(255, 255, 255, 0.2) !important;
+    border-radius: 999px !important;
+  }
+  & .bc-chip.bc-chip-outline.bc-chip-selected .bc-chip-border {
+    border-color: var(--g-accent) !important;
+    background-color: var(--g-accent-soft) !important;
+  }
+
+  /* =======================================================================
+   * Menus, popovers, modales, infobulles
+   * ===================================================================== */
+  & :is(.bc-popover-inner, .bc-flyout .bc-flyout-inner, .bc-tray, .bc-modal-container,
+        .bc-modal-content-box, .bc-tooltip-inner, .bc-autocomplete-suggestions-wrapper) {
+    background: var(--g-fill-strong) !important;
+    -webkit-backdrop-filter: var(--g-blur);
+    backdrop-filter: var(--g-blur);
+    border-color: var(--g-edge) !important;
+    border-radius: var(--g-radius-sm) !important;
+    box-shadow: var(--g-glass), var(--g-shadow-lifted) !important;
+    color: var(--g-text) !important;
+  }
+  & :is(.bc-modal-container, .bc-modal-content-box) {
+    border-radius: var(--g-radius) !important;
+  }
+  & .bc-tooltip-inner { border-radius: 10px !important; }
+  /* pointe des infobulles (gris foncé codé en dur) : retirée */
+  & .bc-tooltip:after { border-color: transparent !important; }
+  & .bc-autocomplete-suggestions-wrapper .bc-autocomplete-suggestion-row:is(.bc-autocomplete-selected, :hover),
+  & :is(.bc-enhanced-autocomplete-asin-row, .bc-enhanced-autocomplete-search-term-row):is(.bc-autocomplete-selected, :hover, :focus) {
+    background-color: var(--g-hover) !important;
+    color: var(--g-text) !important;
+  }
+  /* voiles derrière les modales et pendant les chargements */
+  & :is(#bc-modal-overlay, .bc-overlay-legacy.bc-overlay-inverse) {
+    background-color: rgba(4, 4, 8, 0.85) !important;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  & .bc-overlay-type-default > .bc-overlay {
+    background-color: rgba(12, 12, 18, 0.6) !important;
+  }
+  & .bc-disabled-overlay { background-color: rgba(12, 12, 18, 0.7) !important; }
+
+  /* dialogues et feuilles Mosaic (vitesse, chapitres du lecteur…) : pas de
+   * flou possible dans leur shadow DOM → surface presque opaque */
+  & :is(adbl-dialog, adbl-modal, adbl-popover, adbl-menu, adbl-tooltip, adbl-toast,
+        adbl-sheet, adbl-drawer, adbl-bottom-sheet) {
+    --adbl-surface: var(--g-solid) !important;
+    --adbl-surface-hover: rgba(30, 30, 42, 0.97) !important;
+    --adbl-surface-pressed: rgba(36, 36, 50, 0.97) !important;
+    --adbl-background: var(--g-solid) !important;
+  }
+
+  /* barres collantes (achat sur la fiche de titre…) : verre dense */
+  & .bc-sticky-header {
+    background: rgba(16, 16, 24, 0.82) !important;
+    -webkit-backdrop-filter: var(--g-blur);
+    backdrop-filter: var(--g-blur);
+    box-shadow: var(--g-glass), var(--g-shadow) !important;
+  }
+  & .bc-sticky-header.bc-position-top { border-radius: 0 0 var(--g-radius) var(--g-radius) !important; }
+  & .bc-sticky-header.bc-position-bottom { border-radius: var(--g-radius) var(--g-radius) 0 0 !important; }
+  & .bc-sticky-header :is(.bc-color-background-secondary, .bc-color-background-base) {
+    background: transparent !important;
+  }
+
+  /* =======================================================================
+   * Bibliothèque : en-tête, onglets, filtres
+   * ===================================================================== */
+  /* zone élargie : la grille de cartes respire mieux que la colonne de 1020 px */
+  & body:has(#adbl-library-content-main, #adbl-lib-col-main) #adbl-main .bc-container {
+    width: 100% !important;
+    max-width: 1360px !important;
+    padding-inline: 28px !important;
+  }
+  & .library-header-divider,
+  & body:has(#adbl-library-content-main, #adbl-lib-col-main) #center-3 .bc-row-responsive:has(> .bc-divider:only-child) {
+    display: none !important;
+  }
+  & #center-1:has(#lib-subheader-actions) {
+    padding-top: 22px;
+  }
+  & #center-1:has(#lib-subheader-actions) h1.bc-heading.bc-size-display {
+    font-size: 38px !important;
+    line-height: 44px !important;
+    font-weight: 750 !important;
+    letter-spacing: -0.025em;
+  }
+  /* recherche dans la bibliothèque : puits arrondi */
+  & #lib-search {
+    height: 40px !important;
+    padding-inline: 18px 40px !important;
+    border-radius: 999px !important;
+    background: rgba(0, 0, 0, 0.26) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25) !important;
+    font-size: 14px !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  & #lib-search:focus {
+    border-color: rgba(247, 153, 28, 0.6) !important;
+    box-shadow: 0 0 0 3px rgba(247, 153, 28, 0.22) !important;
+  }
+  & .library-search-autocomplete .bc-autocomplete-icon {
+    right: 6px !important;
+    color: var(--g-text-3) !important;
+  }
+
+  /* onglets (Tout, Livres audio, Podcasts…) : commande segmentée en verre */
+  & .bc-tab-set.bc-tab-lenses {
+    display: inline-flex !important;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 4px !important;
+    border: none !important;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: var(--g-glass);
+  }
+  & .bc-tab-set.bc-tab-lenses .bc-tab-heading {
+    display: inline-flex !important;
+    align-items: center;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 8px 18px !important;
+    border: none !important;
+    border-radius: 999px;
+    font-size: 14.5px !important;
+    line-height: 20px !important;
+    font-weight: 600 !important;
+    color: var(--g-text-3) !important;
+    text-decoration: none !important;
+    transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  }
+  & .bc-tab-set.bc-tab-lenses .bc-tab-heading::after {
+    display: none !important;
+  }
+  & .bc-tab-set.bc-tab-lenses .bc-tab-heading:hover {
+    color: var(--g-text) !important;
+    background: rgba(255, 255, 255, 0.06);
+  }
+  & .bc-tab-set.bc-tab-lenses .bc-tab-heading.bc-tab-active {
+    color: #fff !important;
+    background: rgba(255, 255, 255, 0.14);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px -6px rgba(0, 0, 0, 0.7);
+  }
+
+  /* filtres et tri */
+  & .adbl-library-refinement-section {
+    align-items: center;
+    padding: 6px 0 4px;
+  }
+  & .adbl-library-refinement-section .bc-chip {
+    height: 34px !important;
+    padding: 0 16px !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    transition: color 0.2s ease;
+  }
+  & .bc-chip.bc-chip-outline .bc-chip-border {
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+  & .bc-chip.bc-chip-outline:hover .bc-chip-border {
+    background-color: rgba(255, 255, 255, 0.06) !important;
+  }
+  & .refinementFormDropDown,
+  & .adbl-library-refinement-section .bc-button-secondary {
+    height: 34px !important;
+    border-radius: 999px !important;
+  }
+  & .refinementFormDropDown {
+    padding-inline: 14px 32px !important;
+    font-size: 13.5px !important;
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: none !important;
+    box-shadow: var(--g-glass) !important;
+  }
+  & .adbl-library-refinement-section .bc-button-secondary button {
+    height: 34px !important;
+    padding-inline: 16px !important;
+  }
+
+  /* =======================================================================
+   * Bibliothèque : grille de cartes
+   * ===================================================================== */
+  & #adbl-library-content-main:has(> .adbl-library-content-row) {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+    gap: 24px 20px;
+    padding-top: 18px !important;
+    padding-bottom: 12px !important;
+  }
+  & .adbl-library-content-row {
+    position: relative;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+      "cover cover"
+      "meta  meta"
+      "acts  extra";
+    min-width: 0;
+    margin: 0 !important;
+    padding: 10px 10px 12px !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.025)) !important;
+    border-radius: 24px !important;
+    box-shadow: var(--g-glass) !important;
+    transition:
+      transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 0.25s ease,
+      box-shadow 0.35s ease;
+    animation: abl-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  & .adbl-library-content-row:hover {
+    transform: translateY(-4px);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.045)) !important;
+    box-shadow: var(--g-glass), 0 26px 44px -22px rgba(0, 0, 0, 0.85) !important;
+  }
+  & .adbl-library-content-row:nth-child(2) { animation-delay: 30ms; }
+  & .adbl-library-content-row:nth-child(3) { animation-delay: 60ms; }
+  & .adbl-library-content-row:nth-child(4) { animation-delay: 90ms; }
+  & .adbl-library-content-row:nth-child(5) { animation-delay: 120ms; }
+  & .adbl-library-content-row:nth-child(6) { animation-delay: 150ms; }
+  & .adbl-library-content-row:nth-child(7) { animation-delay: 180ms; }
+  & .adbl-library-content-row:nth-child(8) { animation-delay: 210ms; }
+  & .adbl-library-content-row:nth-child(n+9) { animation-delay: 240ms; }
+
+  /* colonnes Brick City intermédiaires : transparentes pour la grille */
+  & .adbl-library-content-row > .bc-row-responsive:first-child:not(.bc-pub-hidden),
+  & .adbl-library-content-row > .bc-row-responsive:first-child > .bc-col-responsive:not(.bc-pub-hidden),
+  & .adbl-library-content-row > .bc-row-responsive:first-child > .bc-col-10 > .bc-row-responsive.display-flex:not(.bc-pub-hidden),
+  & .adbl-library-content-row .adbl-library-action:not(.bc-pub-hidden),
+  & .adbl-library-content-row .adbl-library-action > .bc-row-responsive:has(> [id^="time-remaining-display"]):not(.bc-pub-hidden),
+  & .adbl-library-content-row [id^="time-remaining-display"]:not(.bc-pub-hidden),
+  & .adbl-library-content-row [id^="time-remaining-display"] > .bc-col-responsive:not(.bc-pub-hidden) {
+    display: contents !important;
+  }
+  & .adbl-library-content-row > .bc-row-responsive:not(:first-child) {
+    display: none !important;   /* séparateur entre titres */
+  }
+
+  /* pochette */
+  & .adbl-library-content-row > .bc-row-responsive:first-child > .bc-col-2 > .bc-row-responsive {
+    grid-area: cover;
+    position: relative;
+    display: block !important;
+    aspect-ratio: 1;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 14px 28px -14px rgba(0, 0, 0, 0.85);
+  }
+  & .adbl-library-content-row > .bc-row-responsive:first-child > .bc-col-2 > .bc-row-responsive > a {
+    display: block !important;
+    width: 100%;
+    height: 100%;
+  }
+  & .adbl-library-content-row > .bc-row-responsive:first-child > .bc-col-2 img {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    object-fit: cover;
+    border-radius: 0 !important;
+    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.35s ease;
+  }
+  & .adbl-library-content-row:hover > .bc-row-responsive:first-child > .bc-col-2 img {
+    transform: scale(1.045);
+    filter: brightness(0.86);
+  }
+
+  /* temps restant / terminé : pastille en haut à gauche de la pochette */
+  & .adbl-library-content-row [id^="time-remaining-display"] span.bc-text,
+  & .adbl-library-content-row [id^="time-remaining-finished"] {
+    grid-area: cover;
+    align-self: start;
+    justify-self: start;
+    z-index: 2;
+    max-width: calc(100% - 20px);
+    margin: 10px !important;
+    padding: 4px 10px !important;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(10, 10, 16, 0.66) !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13), 0 4px 12px -4px rgba(0, 0, 0, 0.6);
+    color: #fff !important;
+    font-size: 11.5px !important;
+    font-weight: 650;
+    line-height: 16px !important;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  & .adbl-library-content-row [id^="time-remaining-finished"] {
+    background: rgba(32, 110, 60, 0.82) !important;
+  }
+  & .adbl-library-content-row [id^="time-remaining-finished"]::before {
+    content: "✓ ";
+  }
+  /* progression : fine barre lumineuse au pied de la pochette */
+  & .adbl-library-content-row .bc-meter {
+    grid-area: cover;
+    align-self: end;
+    justify-self: stretch;
+    z-index: 2;
+    width: auto !important;
+    height: 4px !important;
+    margin: 0 14px 14px !important;
+    overflow: hidden;
+    border: none !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.24) !important;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+  }
+  & .adbl-library-content-row .bc-meter-bar {
+    height: 100% !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+    background: linear-gradient(90deg, #ffc061, #f7991c) !important;
+    box-shadow: 0 0 10px rgba(247, 153, 28, 0.8);
+  }
+
+  /* Écouter : bouton rond orange posé sur la pochette */
+  & .adbl-library-content-row .adbl-library-action > .adbl-library-item,
+  & .adbl-library-content-row .adbl-library-action > .adbl-library-inaccessible-item {
+    grid-area: cover;
+    align-self: end;
+    justify-self: end;
+    z-index: 3;
+    width: auto !important;
+    margin: 0 10px 10px 0 !important;
+    padding: 0 !important;
+  }
+  & .adbl-library-content-row:has(.bc-meter) .adbl-library-action > .adbl-library-item {
+    margin-bottom: 26px !important;
+  }
+  & .adbl-library-listen-now-button {
+    position: relative;
+    width: 46px !important;
+    height: 46px !important;
+    background: linear-gradient(180deg, #ffb340, #f28c0f) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 8px 22px -6px rgba(247, 140, 20, 0.75),
+      0 2px 6px rgba(0, 0, 0, 0.4) !important;
+    transform: scale(0.92);
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s ease, filter 0.2s ease !important;
+  }
+  & .adbl-library-listen-now-button button {
+    width: 46px !important;
+    height: 46px !important;
+    padding: 0 !important;
+  }
+  & .adbl-library-listen-now-button .bc-button-text-inner {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  & .adbl-library-listen-now-button button::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #1b1206;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.5 5.6v12.8a1 1 0 0 0 1.52.85l10.2-6.4a1 1 0 0 0 0-1.7l-10.2-6.4A1 1 0 0 0 8.5 5.6z'/%3E%3C/svg%3E") 55% 50% / 20px no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.5 5.6v12.8a1 1 0 0 0 1.52.85l10.2-6.4a1 1 0 0 0 0-1.7l-10.2-6.4A1 1 0 0 0 8.5 5.6z'/%3E%3C/svg%3E") 55% 50% / 20px no-repeat;
+  }
+  & .adbl-library-content-row:hover .adbl-library-listen-now-button {
+    transform: scale(1.04);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.5),
+      0 12px 28px -6px rgba(247, 140, 20, 0.9),
+      0 2px 6px rgba(0, 0, 0, 0.4) !important;
+  }
+  & .adbl-library-listen-now-button:active {
+    transform: scale(0.96) !important;
+  }
+  /* titre indisponible : pastille « verrou » sombre à la place */
+  & .adbl-library-inaccessible-button {
+    background: rgba(10, 10, 16, 0.72) !important;
+    border-color: rgba(255, 255, 255, 0.2) !important;
+  }
+
+  /* case de sélection (mode « Sélectionner ») : en haut à droite */
+  & .adbl-library-content-row .adbl-library-select-row-checkbox:not(.bc-pub-hidden) {
+    grid-area: cover;
+    align-self: start;
+    justify-self: end;
+    z-index: 3;
+    width: auto !important;
+    margin: 6px !important;
+    padding: 0 !important;
+    border-radius: 12px;
+    background: rgba(10, 10, 16, 0.7);
+  }
+  & .adbl-library-content-row .adbl-library-select-row-checkbox,
+  & .adbl-library-content-row .adbl-library-select-row-checkbox .checkbox-container {
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  & .adbl-library-content-row .adbl-library-select-row-checkbox .checkbox-container {
+    padding: 9px 3px 7px 9px !important;
+  }
+  & .adbl-library-content-row .adbl-library-select-row-checkbox label.bc-label-wrapper {
+    padding-left: 30px !important;
+  }
+
+  /* titre, auteurs, narrateurs, note, résumé */
+  & .adbl-library-content-row .bc-col-9 {
+    grid-area: meta;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 14px 6px 0 !important;
+    float: none !important;
+  }
+  & .adbl-library-content-row .bc-col-9 > span,
+  & .adbl-library-content-row .bc-col-9 ul.bc-list {
+    display: block;
+    width: auto !important;
+    margin: 0 !important;
+  }
+  & .adbl-library-content-row .bc-col-9 ul.bc-list > li {
+    margin: 0 0 3px !important;
+    min-width: 0;
+  }
+  & .adbl-library-content-row .bc-col-9 li:first-child .bc-text {
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 15px !important;
+    line-height: 20px !important;
+    font-weight: 650 !important;
+    letter-spacing: -0.01em;
+  }
+  & .adbl-library-content-row .bc-col-9 li:first-child {
+    margin-bottom: 6px !important;
+  }
+  & .adbl-library-content-row :is(.authorLabel, .narratorLabel) {
+    display: block !important;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 12.5px !important;
+    line-height: 17px !important;
+    color: var(--g-text-4) !important;
+  }
+  & .adbl-library-content-row .authorLabel a {
+    color: var(--g-text-2) !important;
+  }
+  & .adbl-library-content-row .narratorLabel a {
+    color: var(--g-text-3) !important;
+  }
+  & .adbl-library-content-row :is(.authorLabel, .narratorLabel) a:hover {
+    color: var(--g-accent-hover) !important;
+  }
+  & .adbl-library-content-row .ratingAndReviewLabel {
+    margin-top: 6px !important;
+  }
+  & .adbl-library-content-row .ratingAndReviewLabel > .bc-box {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+  }
+  & .adbl-library-content-row .ratingAndReviewLabel :is(.bc-text, a) {
+    font-size: 12px !important;
+    color: var(--g-text-3) !important;
+  }
+  & .adbl-library-content-row .ratingAndReviewLabel .bc-icon {
+    transform: scale(0.82);
+    margin-right: -2px;
+  }
+  & .adbl-library-content-row .summaryLabel {
+    margin-top: 8px !important;
+  }
+  & .adbl-library-content-row .merchandisingSummary,
+  & .adbl-library-content-row .merchandisingSummary p {
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    margin: 0 !important;
+    font-size: 12.5px !important;
+    line-height: 18px !important;
+    color: var(--g-text-4) !important;
+  }
+
+  /* actions : favoris, collection, terminé → boutons ronds (infobulle) */
+  & .adbl-library-content-row > .bc-row-responsive:first-child > .bc-col-10 > .bc-row-responsive:not(.display-flex) {
+    grid-area: acts;
+    align-self: end;
+    display: block !important;
+    margin: 0 !important;
+    padding: 12px 0 0 2px !important;
+  }
+  & .adbl-library-item-button-row {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 !important;
+  }
+  & .adbl-library-item-button-row > .bc-button {
+    margin: 0 !important;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.06) !important;
+    box-shadow: var(--g-glass) !important;
+    transition: background-color 0.2s ease, transform 0.2s ease !important;
+  }
+  & .adbl-library-item-button-row > .bc-button:hover {
+    background: rgba(255, 255, 255, 0.14) !important;
+    transform: translateY(-1px);
+  }
+  & .adbl-library-item-button-row > .bc-button button {
+    width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+  }
+  & .adbl-library-item-button-row > .bc-button .bc-button-text-inner {
+    display: grid !important;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0 !important;
+  }
+  & .adbl-library-item-button-row > .bc-button .bc-button-text-inner > .bc-text {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  & .adbl-library-item-button-row .library-button-row-icon {
+    margin: 0 !important;
+  }
+  /* favori actif : cœur orange */
+  & .adbl-library-item-button-row > .remove-from-favorites-button {
+    background: var(--g-accent-soft) !important;
+    box-shadow: inset 0 0 0 1px rgba(247, 153, 28, 0.45) !important;
+  }
+
+  /* PDF, Supprimer, Tous les épisodes : à droite des actions */
+  & .adbl-library-content-row .adbl-library-action > .bc-row-responsive:not(.adbl-library-item):not(.adbl-library-inaccessible-item):not(:has(> [id^="time-remaining-display"])),
+  & .adbl-library-content-row .bc-col-responsive:has(> .adbl-episodes-link) {
+    grid-area: extra;
+    align-self: end;
+    justify-self: end;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 12px 0 0 !important;
+  }
+  & .adbl-library-content-row .adbl-library-action > adbl-style-scope {
+    grid-area: cover;
+  }
+  & .adbl-lib-action-download,
+  & .return-book-button {
+    height: 34px !important;
+  }
+  & .adbl-lib-action-download .bc-button-text,
+  & .return-book-button button {
+    height: 34px !important;
+    padding-inline: 14px !important;
+    font-size: 12.5px !important;
+  }
+  & .adbl-lib-action-download .bc-size-callout {
+    font-size: 0 !important;
+  }
+  & .adbl-lib-action-download .bc-size-callout::after {
+    content: "PDF";
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  & .adbl-episodes-link {
+    display: block !important;
+    margin: 0 !important;
+  }
+  & .adbl-episodes-link > a {
+    display: inline-flex !important;
+    align-items: center;
+    height: 34px;
+    padding: 0 8px 0 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: var(--g-glass);
+    color: var(--g-text) !important;
+    font-size: 12.5px;
+    font-weight: 650;
+    text-decoration: none !important;
+    transition: background-color 0.2s ease;
+  }
+  & .adbl-episodes-link > a:hover {
+    background: rgba(255, 255, 255, 0.13);
+  }
+  & .adbl-episodes-link > a::before {
+    content: "Épisodes";
+  }
+  & .adbl-episodes-link .chevron-container {
+    padding: 0 !important;
+    height: auto !important;
+  }
+  & .adbl-episodes-link .bc-icon {
+    transform: scale(0.6);
+    margin: 0 -6px 0 -2px;
+  }
+
+  /* pagination */
+  & #center-6 .paginationElements .bc-container {
+    padding-block: 18px 6px;
+  }
+
+  /* =======================================================================
+   * Collections : cartes à mosaïque de pochettes
+   * ===================================================================== */
+  & #adbl-lib-col-main:has(> .adbl-library-collection-row) {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+    gap: 24px 20px;
+    padding-top: 18px !important;
+  }
+  & .adbl-library-collection-row {
+    margin: 0 !important;
+    padding: 10px 10px 14px !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border-radius: 24px;
+    box-shadow: var(--g-glass);
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.25s ease, box-shadow 0.35s ease;
+    animation: abl-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  & .adbl-library-collection-row:hover {
+    transform: translateY(-4px);
+    background: rgba(255, 255, 255, 0.07) !important;
+    box-shadow: var(--g-glass), 0 26px 44px -22px rgba(0, 0, 0, 0.85);
+  }
+  & .adbl-library-collection-row > .bc-row-responsive:first-child {
+    display: flex !important;
+    flex-direction: column;
+    margin: 0 !important;
+  }
+  & .adbl-library-collection-row > .bc-row-responsive:not(:first-child),
+  & .adbl-library-collection-row .bc-col-responsive:has(> .bc-row-responsive > a > .chevron-container) {
+    display: none !important;   /* séparateur ; chevron = même lien que la mosaïque */
+  }
+  & .adbl-library-collection-row .bc-row-responsive {
+    margin: 0 !important;
+  }
+  & .adbl-library-collection-row > .bc-row-responsive:first-child > .bc-col-responsive {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  & .adbl-library-collection-row .display-flex,
+  & .adbl-library-collection-row .bc-col-9 {
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  & .adbl-library-collection-row .product-image-grid-container {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 16px !important;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 14px 28px -14px rgba(0, 0, 0, 0.85);
+  }
+  & .adbl-library-collection-row .product-image {
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    float: none !important;
+  }
+  & .adbl-library-collection-row .product-image img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover;
+  }
+  & .adbl-library-collection-row ul.bc-list > li {
+    margin: 0 !important;
+    padding: 0 6px;
+  }
+  & .adbl-library-collection-row ul.bc-list > li:first-child {
+    padding-top: 14px;
+  }
+  & .adbl-library-collection-row ul.bc-list > li:first-child :is(.bc-text, a) {
+    font-size: 15px !important;
+    line-height: 20px !important;
+    font-weight: 650 !important;
+  }
+
+  /* =======================================================================
+   * Recherche : résultats en cartes
+   * ===================================================================== */
+  & li.productListItem {
+    margin: 0 0 14px !important;
+    padding: 18px 20px !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: none !important;
+    border-radius: 24px !important;
+    box-shadow: var(--g-glass) !important;
+    transition: background-color 0.25s ease, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease;
+  }
+  & li.productListItem:hover {
+    background: rgba(255, 255, 255, 0.065) !important;
+    transform: translateY(-2px);
+    box-shadow: var(--g-glass), 0 22px 40px -24px rgba(0, 0, 0, 0.85) !important;
+  }
+  & li.productListItem > .bc-row-responsive > .bc-col-responsive:has(> .bc-divider:only-child) {
+    display: none !important;
+  }
+  & li.productListItem img {
+    border-radius: 14px !important;
+    box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.8);
+  }
+  & li.productListItem h3 :is(a, .bc-link) {
+    color: var(--g-text) !important;
+    font-weight: 650 !important;
+    letter-spacing: -0.01em;
+  }
+  & li.productListItem h3 :is(a, .bc-link):hover {
+    color: var(--g-accent-hover) !important;
+  }
+  & li.productListItem .bc-button-outline {
+    background-color: rgba(255, 255, 255, 0.045) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+  }
+
+  /* =======================================================================
+   * Sections Mosaic (accueil, fiches) : îlots de verre
+   * ===================================================================== */
+  & .centerSlot:not(#promo-banner) > adbl-style-scope:is(
+        :has(> :is(adbl-stack, adbl-product-details, adbl-product-carousel)),
+        :has(adbl-product-carousel, adbl-content-header)
+      ):not(:has([data-testid*="upsell"], adbl-enhanced-upsell-banner, adbl-enhanced-upsell-tile)) {
+    display: block;
+    max-width: 1440px;
+    margin: 18px auto !important;
+    padding-block: 10px 22px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.025)) !important;
+    border-radius: 32px !important;
+    box-shadow: var(--g-glass) !important;
+  }
+  & #adbl-main > .centerSlot:has(> adbl-style-scope) {
+    padding-inline: 16px;
+  }
+  /* emplacement promotionnel vidé (tuile d'essai masquée) : sans hauteur */
+  & #promo-banner:has([data-testid*="upsell"], adbl-enhanced-upsell-banner, adbl-enhanced-upsell-tile) {
+    display: none !important;
+  }
+  /* carrousels Brick City (recommandations de la bibliothèque) */
+  & [id^="carousel-"][id$="-widget"].bc-box {
+    max-width: 1360px;
+    margin: 28px auto 8px !important;
+    padding: 18px 22px 8px !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.025)) !important;
+    border-radius: 28px !important;
+    box-shadow: var(--g-glass) !important;
+  }
+  & [id^="carousel-"][id$="-widget"].bc-box img {
+    border-radius: 14px !important;
+  }
+  & #center-7:has([id^="carousel-"]) {
+    padding-inline: 28px;
+  }
+
+  /* vignettes des carrousels Mosaic : titre clair, pochette qui se soulève */
+  & adbl-product-grid-item adbl-metadata[slot="title"] {
+    --adbl-link: var(--g-text) !important;
+    --adbl-link-visited: var(--g-text) !important;
+    --adbl-link-hover: var(--g-accent-hover) !important;
+  }
+  & adbl-product-grid-item adbl-metadata:not([slot="title"]) {
+    --adbl-link: var(--g-text-2) !important;
+    --adbl-link-visited: var(--g-text-2) !important;
+  }
+  & adbl-product-grid-item a[slot="image"] adbl-product-image {
+    border-radius: 14px;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 14px 26px -14px rgba(0, 0, 0, 0.85);
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease;
+  }
+  & adbl-product-grid-item:hover a[slot="image"] adbl-product-image {
+    transform: translateY(-4px);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 22px 34px -16px rgba(0, 0, 0, 0.9);
+  }
+
+  /* =======================================================================
+   * Fiche de titre : héros sur la pochette floutée
+   * ===================================================================== */
+  & adbl-product-hero {
+    --adbl-product-hero-desktop-padding-top: 52px !important;
+    display: block;
+    max-width: 1440px;
+    margin: 6px auto 0 !important;
+    border-radius: 36px;
+    box-shadow: var(--g-glass), 0 30px 60px -30px rgba(0, 0, 0, 0.8);
+    background: rgba(12, 12, 18, 0.22);
+    animation: abl-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  /* fond coloré tiré de la pochette : quand la pochette elle-même est en
+   * fond, il s'efface ; sinon il reste, arrondi et assombri */
+  & :is(adbl-product-hero, adbl-featured-product-hero) > adbl-color-splash[slot="background"] {
+    overflow: hidden;
+    border-radius: 36px;
+    filter: brightness(0.62) saturate(1.1);
+    transition: opacity 0.6s ease;
+  }
+  &.abl-has-cover adbl-product-hero > adbl-color-splash[slot="background"] {
+    opacity: 0;
+  }
+  /* grande pochette : ombre portée profonde, coins doux */
+  & adbl-product-hero > adbl-product-image[slot="image"] {
+    width: 300px !important;
+    height: 300px !important;
+    border-radius: 22px;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.1),
+      0 30px 60px -18px rgba(0, 0, 0, 0.85),
+      0 12px 24px -12px rgba(0, 0, 0, 0.6);
+  }
+  & adbl-product-hero > adbl-product-image[slot="image"] img {
+    border-radius: 22px !important;
+  }
+  & adbl-product-hero adbl-title-lockup h1 {
+    font-size: 40px !important;
+    line-height: 1.12 !important;
+    font-weight: 750 !important;
+    letter-spacing: -0.025em !important;
+    text-wrap: balance;
+  }
+  & adbl-product-hero adbl-title-lockup h2 {
+    color: var(--g-text-2) !important;
+    font-weight: 450 !important;
+    text-wrap: balance;
+  }
+
+  /* =======================================================================
+   * Lecteur web (/webplayer) : carte « en cours d'écoute » sur la pochette
+   * ===================================================================== */
+  & .adbl-page:has(#adbl-cloud-player-container) {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  & [class*="_audibleWebPlayerContainer_"] {
+    width: 440px !important;
+    max-width: calc(100vw - 32px);
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 24px auto !important;
+    padding: 14px 10px 26px;
+    border-radius: 40px;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02) 40%),
+      rgba(14, 14, 22, 0.42);
+    -webkit-backdrop-filter: blur(36px) saturate(170%);
+    backdrop-filter: blur(36px) saturate(170%);
+    box-shadow: var(--g-glass), 0 40px 90px -30px rgba(0, 0, 0, 0.85);
+    animation: abl-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  & [class*="_productDetailsComponent_"] {
+    height: auto !important;
+  }
+  & [class*="_playerComponent_"] {
+    margin-bottom: 4px !important;
+  }
+  & [class*="_productImage_"] {
+    width: 300px !important;
+    height: 300px !important;
+    margin: 8px auto 6px !important;
+  }
+  & [class*="_productImage_"] adbl-product-image {
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 24px;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.1),
+      0 34px 60px -20px rgba(0, 0, 0, 0.9),
+      0 12px 24px -12px rgba(0, 0, 0, 0.6);
+  }
+  & [class*="_productImage_"] adbl-product-image img {
+    border-radius: 24px !important;
+  }
+  & [class*="_currentSectionContainer_"] [class*="_caption_"] {
+    font-size: 16px !important;
+    font-weight: 650 !important;
+    letter-spacing: -0.01em;
+    color: var(--g-text) !important;
+  }
+  /* barre de progression nette */
+  & [class*="_sliderWrapper_"] .MuiSlider-root {
+    height: 6px !important;
+    padding-block: 12px !important;
+    color: var(--g-accent) !important;
+  }
+  & [class*="_sliderWrapper_"] .MuiSlider-rail {
+    height: 6px !important;
+    opacity: 1 !important;
+    background: rgba(255, 255, 255, 0.16) !important;
+    border-radius: 999px !important;
+  }
+  & [class*="_sliderWrapper_"] .MuiSlider-track {
+    height: 6px !important;
+    border: none !important;
+    border-radius: 999px !important;
+    background: linear-gradient(90deg, #ffc061, #f7991c) !important;
+    box-shadow: 0 0 12px rgba(247, 153, 28, 0.6);
+  }
+  & [class*="_sliderWrapper_"] .MuiSlider-thumb {
+    width: 16px !important;
+    height: 16px !important;
+    background: #fff !important;
+    box-shadow: 0 0 0 4px rgba(247, 153, 28, 0.35), 0 2px 8px rgba(0, 0, 0, 0.5) !important;
+    transition: box-shadow 0.2s ease, transform 0.2s ease !important;
+  }
+  & [class*="_sliderWrapper_"] .MuiSlider-thumb:hover {
+    box-shadow: 0 0 0 7px rgba(247, 153, 28, 0.3), 0 2px 8px rgba(0, 0, 0, 0.5) !important;
+  }
+  & [class*="_dotMarker_"] {
+    background: #fff !important;
+    opacity: 0.7;
+  }
+  & [class*="_timeDisplay_"] {
+    font-size: 12.5px !important;
+    font-variant-numeric: tabular-nums;
+    color: var(--g-text-3) !important;
+  }
+  & [class*="_timeDisplay_"] [class*="_centerTime_"] {
+    color: var(--g-text-2) !important;
+    font-weight: 600;
+  }
+  /* commandes : îlots ronds en verre, lecture en grand disque clair */
+  & [class*="_playerControlsComponent_"] adbl-icon-button {
+    border-radius: 999px;
+    transition: background-color 0.2s ease, transform 0.15s ease;
+  }
+  & [class*="_playerControlsComponent_"] adbl-icon-button:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  & [class*="_playerControlsComponent_"] adbl-icon-button:active {
+    transform: scale(0.94);
+  }
+  & [class*="_playerControlsComponent_"] [class*="_buttonWrapper_"] adbl-icon-button {
+    --adbl-inverse-fill: #ffffff !important;
+    filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.55));
+    transform: scale(1.18);
+  }
+  & [class*="_playerControlsComponent_"] [class*="_buttonWrapper_"] adbl-icon-button:hover {
+    background: transparent;
+    transform: scale(1.24);
+  }
+  /* listes des feuilles (chapitres, signets) : séparateurs codés en dur */
+  & #adbl-cloud-player-container [class*="_item_"] {
+    border-color: var(--g-line) !important;
+  }
+  & [class*="_playerMenu_"] {
+    margin-top: 6px;
+    padding: 8px;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: var(--g-glass);
+  }
+  & [class*="_playerMenu_"] :is([class*="_triggerButtonSubLabel_"], [class*="_triggerButtonText_"]) {
+    color: var(--g-text-3) !important;
+  }
+  & [class*="_playerHeader_"] {
+    height: auto !important;
+    padding-block: 2px 6px;
+  }
+  /* gros bouton lecture/pause : disque sombre codé en dur dans l'icône, le
+   * triangle prend la couleur « inverse » → blanc ici */
+  & adbl-icon-button:is([name*="play"], [name*="pause"]) {
+    --adbl-inverse-fill: #ffffff !important;
+  }
+
+  /* =======================================================================
+   * Détails : sélection, barres de défilement, mouvement
+   * ===================================================================== */
+  & ::selection {
+    background: rgba(247, 153, 28, 0.35);
+    color: #fff;
+  }
+  & ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+    background: transparent;
+  }
+  & ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  & ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.3);
+    background-clip: padding-box;
+  }
+  & ::-webkit-scrollbar-track,
+  & ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & *, & *::before, & *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+@keyframes abl-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}

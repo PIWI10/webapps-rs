@@ -1,0 +1,13 @@
+[package]
+name = "bestgh-rs"
+description = "Best GitHub Repos (bestgithubrepositories.com) — les meilleurs dépôts GitHub, choisis chaque jour."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "bestgh-rs"
+path = "src/main.rs"
+
+[dependencies]
+webshell.workspace = true
