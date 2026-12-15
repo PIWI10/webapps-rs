@@ -313,7 +313,7 @@ directory, on a private D-Bus session: it never touches your own apps.
 
 <p align="center"><sub>
   <b>Rust apps</b>, from the same family:<br>
-  <a href="https://github.com/PIWI10/marches-rs">marches-rs</a> ·
+  <a href="https://github.com/PIWI10/FM-RS">FM-RS</a> ·
   <a href="https://github.com/PIWI10/zapfast-glass">ZapFast Glass</a>
 </sub></p>
 <!-- vitrine:famille:fin -->
