@@ -9,7 +9,7 @@ légère par site, écrite en Rust, à la place d'une arborescence de processus
 `chromium --app=URL` par site. Chaque app a sa fenêtre, son profil, une instance unique qui se
 pilote en ligne de commande, et la session que tu as déjà dans ton navigateur.
 
-Le projet livre des apps prêtes à l'emploi (GitHub, Reddit, Audible, FT, Best GitHub Repos, un
+Le projet livre des apps prêtes à l'emploi (GitHub, Reddit, Audible, FT, Best GitHub Repos, Chess.com, un
 Dolibarr avec thème) et `webapp-rs`, qui fait une app de n'importe quelle adresse en une
 commande.
 
@@ -43,6 +43,7 @@ L'app est dans ton lanceur, avec l'icône du site. Depuis un terminal : `excalid
 | Audible | `audible-rs` | audible.fr, audible.com | thème glass sombre, icône de barre système (la lecture continue fenêtre fermée) |
 | FT | `ft-rs` | ft.com | recherche |
 | Best GitHub Repos | `bestgh-rs` | bestgithubrepositories.com | recherche |
+| Chess.com | `chess-rs` | chess.com | recherche (joueurs, articles…), sons de partie sans clic préalable |
 | Dolibarr | `dolibarr-rs` | ton propre Dolibarr | thème glass sombre, barre de commande (Ctrl+K) |
 | tout le reste | `webapp-rs` | n'importe quelle adresse | voir plus bas |
 

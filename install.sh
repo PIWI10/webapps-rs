@@ -12,7 +12,7 @@
 # PREFIX (default ~/.local) chooses where the binaries go: $PREFIX/bin.
 set -eu
 
-ALL="webapp github reddit ft audible bestgh dolibarr"
+ALL="webapp github reddit ft audible bestgh chess dolibarr"
 HERE=$(cd "$(dirname "$0")" && pwd)
 PREFIX=${PREFIX:-$HOME/.local}
 BIN_DIR=$PREFIX/bin
@@ -28,6 +28,7 @@ app_name() {
     ft) echo "FT" ;;
     audible) echo "Audible" ;;
     bestgh) echo "Best GitHub Repos" ;;
+    chess) echo "Chess.com" ;;
     dolibarr) echo "Dolibarr" ;;
   esac
 }
@@ -37,6 +38,7 @@ app_categories() {
     github | bestgh) echo "Development;" ;;
     audible) echo "AudioVideo;Audio;" ;;
     dolibarr) echo "Office;Finance;" ;;
+    chess) echo "Game;BoardGame;" ;;
     *) echo "Network;" ;;
   esac
 }

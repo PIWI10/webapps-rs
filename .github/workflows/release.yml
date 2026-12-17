@@ -38,7 +38,7 @@ jobs:
         run: |
           name=webapps-rs-${{ steps.version.outputs.version }}-x86_64-linux
           mkdir -p "dist/$name/bin"
-          for app in webapp github reddit ft audible bestgh dolibarr; do
+          for app in webapp github reddit ft audible bestgh chess dolibarr; do
             cp "target/release/$app-rs" "dist/$name/bin/"
           done
           cp install.sh README.md README.fr.md LICENSE CHANGELOG.md "dist/$name/"

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **`chess-rs`**: Chess.com in its own window, search from the command line
+  (`chess-rs search NAME`); chess.com links clicked in the other apps open in it.
+
 ## 0.2.0 (2026-12-09)
 
 - **`webapp-rs`**: turn any website into a native app from the command line
