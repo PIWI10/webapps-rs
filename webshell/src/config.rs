@@ -49,6 +49,12 @@ pub struct AppConfig {
     /// Icône dans la barre système ; fermer la fenêtre la masque sans quitter.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub tray: bool,
+    /// Micro, caméra, partage d'écran et appels WebRTC (voir `AppSpec::media`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub media: bool,
+    /// Dossier `lib` d'un autre WebKitGTK pour cette app (voir `AppSpec::webkit_dir`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub webkit_dir: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub user_agent: Option<String>,
     pub width: f64,
@@ -68,6 +74,8 @@ impl Default for AppConfig {
             cookie_domains: Vec::new(),
             search: None,
             tray: false,
+            media: false,
+            webkit_dir: None,
             user_agent: None,
             width: DEFAULT_SIZE.0,
             height: DEFAULT_SIZE.1,
@@ -275,6 +283,8 @@ impl AppConfig {
             css: theme.map(|t| t.css),
             js: theme.map(|t| t.js),
             tray: self.tray,
+            media: self.media,
+            webkit_dir: self.webkit_dir.map(leak),
             user_agent: self.user_agent.map(leak),
             size: (self.width.max(400.0), self.height.max(400.0)),
         }

@@ -30,6 +30,8 @@ fn usage() -> String {
              \x20   --search URL            recherche du site, avec {{q}} à la place de la requête\n\
              \x20   --theme NOM             thème intégré : {themes}\n\
              \x20   --tray                  icône de barre système, fermer la fenêtre ne quitte pas\n\
+             \x20   --media                 micro, caméra, partage d'écran et appels (WebRTC)\n\
+             \x20   --webkit DOSSIER        WebKitGTK à utiliser pour cette app (ex. compilé avec WebRTC)\n\
              \x20   --size LxH              taille de fenêtre (défaut 1200x850)\n\
              \x20   --user-agent UA         agent utilisateur\n\
              \x20   --icon FICHIER          icône à utiliser plutôt que celle du site\n\
@@ -53,6 +55,8 @@ fn usage() -> String {
              \x20   --search URL            site search, with {{q}} where the query goes\n\
              \x20   --theme NAME            built-in theme: {themes}\n\
              \x20   --tray                  tray icon, closing the window does not quit\n\
+             \x20   --media                 microphone, camera, screen sharing and calls (WebRTC)\n\
+             \x20   --webkit DIR            WebKitGTK to use for this app (e.g. built with WebRTC)\n\
              \x20   --size WxH              window size (default 1200x850)\n\
              \x20   --user-agent UA         user agent\n\
              \x20   --icon FILE             icon to use instead of the site's\n\
@@ -108,6 +112,7 @@ fn parse_add(args: &[String]) -> Result<(AppConfig, Option<PathBuf>, bool, bool)
     let (mut name, mut id, mut theme, mut search, mut ua, mut icon_file) = (None, None, None, None, None, None);
     let (mut hosts, mut size) = (Vec::new(), None);
     let (mut tray, mut no_launcher, mut force) = (false, false, false);
+    let (mut media, mut webkit_dir) = (false, None);
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -130,6 +135,8 @@ fn parse_add(args: &[String]) -> Result<(AppConfig, Option<PathBuf>, bool, bool)
                 })?);
             }
             "--tray" => tray = true,
+            "--media" => media = true,
+            "--webkit" => webkit_dir = Some(value()?),
             "--no-launcher" => no_launcher = true,
             "--force" => force = true,
             a if a.starts_with("--") => return Err(format!("{} : {a}", tr("unknown option", "option inconnue"))),
@@ -153,6 +160,8 @@ fn parse_add(args: &[String]) -> Result<(AppConfig, Option<PathBuf>, bool, bool)
     cfg.theme = theme;
     cfg.user_agent = ua;
     cfg.tray = tray;
+    cfg.media = media;
+    cfg.webkit_dir = webkit_dir;
     if let Some((w, h)) = size {
         (cfg.width, cfg.height) = (w, h);
     }

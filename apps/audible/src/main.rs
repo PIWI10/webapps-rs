@@ -15,6 +15,8 @@ fn main() {
         css: Some(include_str!("glass.css")),
         js: Some(include_str!("audible.js")),
         tray: true,
+        media: false,
+        webkit_dir: None,
         user_agent: None,
         size: (1200.0, 900.0),
     });

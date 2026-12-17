@@ -13,6 +13,8 @@ fn main() {
         css: None,
         js: None,
         tray: false,
+        media: false,
+        webkit_dir: None,
         user_agent: None,
         size: (1200.0, 900.0),
     });

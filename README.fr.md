@@ -158,6 +158,36 @@ le nom D-Bus `fr.piwi.webapps.<Nom>`, avec l'interface `fr.piwi.WebApp` sur `/fr
 - `~/.config/webapps-rs/<id>.js` : ton script, exécuté au début de chaque page du site. Il est
   lu au lancement de l'app.
 
+## Appels : micro, caméra, partage d'écran (expérimental)
+
+`--media` autorise un site à utiliser le micro, la caméra et le partage d'écran, et active WebRTC pour
+cette app seulement (`"media": true` dans son fichier JSON). Les appels demandent en plus un WebKitGTK
+compilé **avec WebRTC** :
+
+- WebKitGTK 2.54 et avant (ce que livrent les distributions aujourd'hui) n'a pas WebRTC du tout, ou le
+  fait passer par GStreamer, qui n'a pas de *transformations de trames*. Discord chiffre tous ses appels
+  (DAVE) par ces transformations (`RTCRtpScriptTransform`) : son vocal ne peut pas y marcher.
+- WebKit est passé à **libwebrtc** en juillet 2026. [`scripts/build-webkit-webrtc.sh`](scripts/build-webkit-webrtc.sh)
+  compile ce WebKitGTK depuis git et l'installe à part du système (environ 25 minutes sur 10 cœurs).
+  `--webkit <dossier>/lib` fait redémarrer une app dessus ; toutes les autres gardent le WebKit du système.
+- webapps-rs active alors la fonction `WebRTCEncodedTransform`, livrée coupée par WebKit.
+
+```bash
+scripts/build-webkit-webrtc.sh            # → ~/.local/opt/webkitgtk-webrtc
+webapp-rs add https://discord.com/app --name Discord --media \
+  --webkit ~/.local/opt/webkitgtk-webrtc/lib \
+  --user-agent "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Safari/605.1.15" \
+  --host discordapp.com --host discordapp.net --host discord.gg
+```
+
+L'agent utilisateur Safari compte : avec celui de Chrome, Discord prendrait son chemin propre à Chrome
+(`createEncodedStreams`), que WebKit n'a pas. Pour Vencord, poser sa version web (`browser.js`,
+`browser.css`) en `~/.config/webapps-rs/discord.js` et `discord.css`.
+
+État (2026-12-17) : dans cette app, sur discord.com, une boucle WebRTC locale fait passer les trames
+audio par `RTCRtpScriptTransform` dans les deux sens, comme Chromium ; avec le WebKitGTK 2.54.5 du
+système, aucune trame ne passe. Un vrai appel Discord n'a pas encore été essayé.
+
 ## Gestionnaire de mots de passe (facultatif)
 
 Quand un programme d'aide est installé, les champs mot de passe reçoivent une petite pastille

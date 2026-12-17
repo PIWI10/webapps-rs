@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (branch `vocal`)
+
+- **Calls (experimental)**: `webapp-rs add … --media` lets a site use the microphone, camera and
+  screen sharing, and turns WebRTC on for that app; `--webkit <dir>` makes one app restart on another
+  WebKitGTK (built with libwebrtc by `scripts/build-webkit-webrtc.sh`). The `WebRTCEncodedTransform`
+  feature is turned on so Discord's encrypted calls (DAVE) can go through. Real calls not tried yet.
+
 ## 0.2.0 (2026-12-09)
 
 - **`webapp-rs`**: turn any website into a native app from the command line

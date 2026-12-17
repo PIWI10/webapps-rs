@@ -15,6 +15,7 @@ pub mod config;
 pub mod desktop;
 pub mod i18n;
 pub mod icon;
+mod media;
 mod opfill;
 mod registry;
 pub mod themes;
@@ -101,6 +102,12 @@ pub struct AppSpec {
     pub js: Option<&'static str>,
     /// Icône tray + fermeture vers le tray.
     pub tray: bool,
+    /// Micro, caméra, partage d'écran et appels WebRTC autorisés pour le site (WebRTC activé,
+    /// transformations de trames comprises : il en faut pour les appels chiffrés de Discord).
+    pub media: bool,
+    /// Dossier `lib` d'un autre WebKitGTK (ex. compilé avec libwebrtc). L'app se relance une fois
+    /// avec ce dossier en tête de `LD_LIBRARY_PATH` ; les autres apps gardent celui du système.
+    pub webkit_dir: Option<&'static str>,
     pub user_agent: Option<&'static str>,
     /// Taille de fenêtre par défaut.
     pub size: (f64, f64),
@@ -577,9 +584,45 @@ pub fn run(spec: AppSpec) {
     run_with(spec, args.collect(), &bin);
 }
 
+/// `webkit_dir` : relance une fois le processus avec ce WebKitGTK en tête de `LD_LIBRARY_PATH`.
+/// La bibliothèque est chargée au démarrage du programme : on ne peut pas en changer après.
+fn reexec_with_webkit(dir: Option<&str>) {
+    use std::os::unix::process::CommandExt;
+    let Some(dir) = dir.map(str::trim).filter(|d| !d.is_empty()) else { return };
+    if std::env::var_os("WEBAPPS_WEBKIT_REEXEC").is_some() {
+        return;
+    }
+    let dir = match dir.strip_prefix("~/") {
+        Some(rest) => dirs::home_dir().unwrap_or_default().join(rest),
+        None => PathBuf::from(dir),
+    };
+    if !dir.join("libwebkit2gtk-4.1.so.0").exists() {
+        eprintln!(
+            "webapps-rs: {} {} ; {}",
+            tr("no WebKitGTK in", "pas de WebKitGTK dans"),
+            dir.display(),
+            tr("using the system one", "celui du système est utilisé")
+        );
+        return;
+    }
+    let old = std::env::var("LD_LIBRARY_PATH").unwrap_or_default();
+    let new = if old.is_empty() { dir.display().to_string() } else { format!("{}:{old}", dir.display()) };
+    let mut argv = std::env::args_os();
+    let arg0 = argv.next().unwrap_or_default();
+    let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from(&arg0));
+    let err = std::process::Command::new(exe)
+        .arg0(arg0)
+        .args(argv)
+        .env("LD_LIBRARY_PATH", new)
+        .env("WEBAPPS_WEBKIT_REEXEC", "1")
+        .exec();
+    eprintln!("webapps-rs: {} {err}", tr("could not restart on the other WebKitGTK:", "relance sur l'autre WebKitGTK impossible :"));
+}
+
 /// Comme `run`, avec des arguments explicites. `invocation` est la commande
 /// telle que l'utilisateur la tape (pour l'aide) : « webapp-rs run notes ».
 pub fn run_with(spec: AppSpec, args: Vec<String>, invocation: &str) {
+    reexec_with_webkit(spec.webkit_dir);
     let mut hidden = false;
     let mut launch_url: Option<String> = None;
     let mut remote: Option<Remote> = None;
@@ -888,6 +931,9 @@ fn run_app(
     }
     let webview = builder.build_gtk(window.default_vbox().expect("vbox GTK")).expect("WebView");
     let wk = webview.webview();
+    if spec.media {
+        media::enable(&wk, spec.id);
+    }
 
     // CSS du site : le thème intégré de l'app, puis la feuille de l'utilisateur
     // par-dessus (~/.config/webapps-rs/<id>.css), relue dès qu'elle change, même
@@ -957,8 +1003,17 @@ fn run_app(
 
     // Notifications : autorisées pour le site, relayées en natif.
     let (notif_tx, notif_rx) = mpsc::unbounded_channel::<(String, String)>();
-    wk.connect_permission_request(|_, req| {
+    let media_allowed = spec.media;
+    wk.connect_permission_request(move |_, req| {
         if req.downcast_ref::<NotificationPermissionRequest>().is_some() {
+            req.allow();
+            return true;
+        }
+        // Apps « media » : micro, caméra, écran (portail) et noms des périphériques.
+        if media_allowed
+            && (req.downcast_ref::<webkit2gtk::UserMediaPermissionRequest>().is_some()
+                || req.downcast_ref::<webkit2gtk::DeviceInfoPermissionRequest>().is_some())
+        {
             req.allow();
             return true;
         }
@@ -1173,6 +1228,8 @@ mod tests {
             css: None,
             js: None,
             tray: false,
+            media: false,
+            webkit_dir: None,
             user_agent: None,
             size: (800.0, 600.0),
         }

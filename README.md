@@ -189,6 +189,35 @@ added). `toggle` is handy on a keyboard shortcut. Each instance owns the D-Bus n
 - `~/.config/webapps-rs/<id>.js`: your script, run at the start of every page of the site.
   It is read when the app starts.
 
+## Calls: microphone, camera, screen sharing (experimental)
+
+`--media` lets a site use the microphone, the camera and screen sharing, and turns WebRTC on for that
+app only (`"media": true` in its JSON file). Calls also need a WebKitGTK built **with WebRTC**:
+
+- WebKitGTK 2.54 and older (what distributions ship today) either have no WebRTC at all, or use the
+  GStreamer backend, which has no *frame transforms*. Discord encrypts every call (DAVE) through frame
+  transforms (`RTCRtpScriptTransform`), so its voice cannot work there.
+- WebKit switched to **libwebrtc** in July 2026. [`scripts/build-webkit-webrtc.sh`](scripts/build-webkit-webrtc.sh)
+  builds that WebKitGTK from git and installs it apart from the system one (about 25 minutes on 10 cores).
+  `--webkit <folder>/lib` makes one app restart on it; every other app keeps the system WebKit.
+- webapps-rs then turns on the `WebRTCEncodedTransform` feature, which WebKit ships off by default.
+
+```bash
+scripts/build-webkit-webrtc.sh            # → ~/.local/opt/webkitgtk-webrtc
+webapp-rs add https://discord.com/app --name Discord --media \
+  --webkit ~/.local/opt/webkitgtk-webrtc/lib \
+  --user-agent "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Safari/605.1.15" \
+  --host discordapp.com --host discordapp.net --host discord.gg
+```
+
+The Safari user agent matters: with a Chrome one, Discord would take its Chrome-only path
+(`createEncodedStreams`), which WebKit does not have. To add Vencord, drop its web build
+(`browser.js`, `browser.css`) as `~/.config/webapps-rs/discord.js` and `discord.css`.
+
+State (2026-12-17): in that app, on discord.com, a local WebRTC loopback passes audio frames through
+`RTCRtpScriptTransform` both ways, like Chromium does; with the system WebKitGTK 2.54.5 no frame goes
+through. A real Discord call has not been tried yet.
+
 ## Password manager (optional)
 
 When a helper program is installed, password fields get a small key badge and Ctrl+Shift+L
