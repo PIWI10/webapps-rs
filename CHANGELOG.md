@@ -1,12 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- **`chess-rs`**: Chess.com in its own window, search from the command line
-  (`chess-rs search NAME`); chess.com links clicked in the other apps open in it.
-  A small built-in style sheet keeps the side panel on whole pixels, so its
-  buttons no longer jump by one pixel on hover under WebKitGTK.
-
 ## 0.2.0 (2026-12-09)
 
 - **`webapp-rs`**: turn any website into a native app from the command line

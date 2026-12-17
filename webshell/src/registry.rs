@@ -15,7 +15,6 @@ const PRESETS: &[(&str, &str, &str)] = &[
     ("audible", "audible.fr", "audible-rs"),
     ("audible", "audible.com", "audible-rs"),
     ("bestgh", "bestgithubrepositories.com", "bestgh-rs"),
-    ("chess", "chess.com", "chess-rs"),
 ];
 
 /// Une app capable d'ouvrir les liens de ses domaines.

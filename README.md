@@ -9,7 +9,7 @@
 
 <p align="center">
   One command turns any site into an app with its own profile, launcher and icon, a single instance, and control from the command line or D-Bus.<br>
-  Rust on tao + wry/WebKitGTK. Ships GitHub, Reddit, Audible, FT, Chess.com and a glass theme for Dolibarr.
+  Rust on tao + wry/WebKitGTK. Ships GitHub, Reddit, Audible, FT and a glass theme for Dolibarr.
 </p>
 
 <p align="center">
@@ -46,7 +46,7 @@ in Rust, instead of one `chromium --app=URL` process tree per site. Each app has
 its own profile, a single instance you can drive from the command line, and the session you
 already have in your browser.
 
-It ships with ready-made apps (GitHub, Reddit, Audible, FT, Best GitHub Repos, Chess.com, a themed
+It ships with ready-made apps (GitHub, Reddit, Audible, FT, Best GitHub Repos, a themed
 Dolibarr) and with `webapp-rs`, which makes an app out of any address in one command.
 
 ## Quick start
@@ -79,7 +79,6 @@ The app is now in your launcher, with the site's own icon. From a terminal: `exc
 | Audible | `audible-rs` | audible.fr, audible.com | dark glass theme, tray icon (playback goes on with the window closed) |
 | FT | `ft-rs` | ft.com | search |
 | Best GitHub Repos | `bestgh-rs` | bestgithubrepositories.com | search |
-| Chess.com | `chess-rs` | chess.com | search (players, articles…), game sounds play without a click |
 | Dolibarr | `dolibarr-rs` | your own Dolibarr | dark glass theme, command bar (Ctrl+K) |
 | anything else | `webapp-rs` | any address | see below |
 

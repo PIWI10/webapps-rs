@@ -23,7 +23,7 @@ use crate::themes::Theme;
 
 /// Identifiants des apps livrées avec leur propre binaire (`<id>-rs`) : ils ne
 /// peuvent pas être repris par une app ajoutée (même profil, même nom de bus).
-pub const PRESET_IDS: &[&str] = &["github", "reddit", "ft", "audible", "bestgh", "chess"];
+pub const PRESET_IDS: &[&str] = &["github", "reddit", "ft", "audible", "bestgh"];
 
 const DEFAULT_SIZE: (f64, f64) = (1200.0, 850.0);
 
