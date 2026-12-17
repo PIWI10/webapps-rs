@@ -11,7 +11,7 @@ fn main() {
         cookie_domains: &["chess.com"],
         search_url: Some("https://www.chess.com/search?query={q}"),
         icon_png: None,
-        css: None,
+        css: Some(include_str!("chess.css")),
         js: None,
         tray: false,
         user_agent: None,
